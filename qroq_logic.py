@@ -97,7 +97,7 @@ class VisionAssistant:
         agent = Agent(
             model=self.model,
             output_type=ImageAnalysis,
-            model_settings={'temperature': 0},
+            model_settings={'temperature': 0, 'max_output_tokens': 800},
             system_prompt=(
                 "You are a leading real estate expert in Lviv (Ukraine). "
                 "You will receive a collection of property photos. "
