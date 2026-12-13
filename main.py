@@ -34,6 +34,8 @@ week_day = datetime.now().weekday()
 
 ALLOWED_DISTRICTS = ["шевченківський"]
 
+CACHE_FILE = ".olx_first_page_cache.json"
+
 
 mail_subject = "Test HTML Email"
 smtp_server = 'smtp.gmail.com'
@@ -509,6 +511,11 @@ if __name__ == "__main__":
         action="store_true",
         help="For local testing: process only the first page of listings",
     )
+    parser.add_argument(
+        "--use-cache",
+        action="store_true",
+        help="Use cached data from .olx_first_page_cache.json instead of scraping OLX",
+    )
     args = parser.parse_args()
 
     start = time.perf_counter()
@@ -523,17 +530,33 @@ if __name__ == "__main__":
         "&search[filter_enum_eoselia][0]=1"
     )
     all_steps_ads = {}
-    use_system_chromium = args.first_page_only or os.environ.get("USE_SYSTEM_CHROMIUM") == "1"
-    p, browser, context = create_stealth_context(headless=True, use_system_chromium=use_system_chromium)
-    try:
-        for step in range(2):
-            time.sleep(random.randint(60, 115))
-            step += 1
-            print(f"Step number {step}")
-            getch_olx_data(all_steps_ads, base_url, context, first_page_only=args.first_page_only)
-    finally:
-        browser.close()
-        p.stop()
+
+    if args.use_cache:
+        if not os.path.exists(CACHE_FILE):
+            print(f"❌ Cache file not found: {CACHE_FILE}")
+            print("Run first with --first-page-only to create the cache.")
+            raise SystemExit(1)
+        with open(CACHE_FILE, "r", encoding="utf-8") as f:
+            all_steps_ads = json.load(f)
+        print(f"📦 Loaded {len(all_steps_ads)} ads from cache {CACHE_FILE}")
+    else:
+        use_system_chromium = args.first_page_only or os.environ.get("USE_SYSTEM_CHROMIUM") == "1"
+        p, browser, context = create_stealth_context(headless=True, use_system_chromium=use_system_chromium)
+        try:
+            for step in range(2):
+                time.sleep(random.randint(60, 115))
+                step += 1
+                print(f"Step number {step}")
+                getch_olx_data(all_steps_ads, base_url, context, first_page_only=args.first_page_only)
+        finally:
+            browser.close()
+            p.stop()
+
+    if args.first_page_only:
+        with open(CACHE_FILE, "w", encoding="utf-8") as f:
+            json.dump(all_steps_ads, f, ensure_ascii=False, indent=2)
+        print(f"💾 Cache saved to {CACHE_FILE}")
+
     print(f"\nЗнайдено {len(all_steps_ads)} оголошень:")
     # add planning type by llm for each ads
     ai_response = ai_bot.ask_planning_type(all_steps_ads)

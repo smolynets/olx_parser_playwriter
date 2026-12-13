@@ -2,3 +2,4 @@
 __pycache__/
 .env
 google_credentials.json
+.olx_first_page_cache.json
